@@ -136,3 +136,24 @@ export function computeAUC(roc: RocPoint[]): number {
 
   return Math.max(0, Math.min(1, auc));
 }
+
+
+/**
+ * Select the finite-threshold ROC operating point nearest to a requested
+ * decision threshold. The ROC origin uses an infinite threshold sentinel
+ * and is not a usable operating point for a finite decision threshold.
+ */
+export function findClosestRocPoint(roc: RocPoint[], targetThreshold: number): RocPoint {
+  const candidates = roc.filter((point) => Number.isFinite(point.threshold));
+  if (candidates.length === 0) {
+    const first = roc[0];
+    if (!first) throw new Error('ROC curve must contain at least one point.');
+    return first;
+  }
+
+  return candidates.reduce((best, point) =>
+    Math.abs(point.threshold - targetThreshold) < Math.abs(best.threshold - targetThreshold)
+      ? point
+      : best
+  );
+}

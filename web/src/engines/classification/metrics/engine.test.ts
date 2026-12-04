@@ -4,6 +4,7 @@ import {
   computeClassificationMetrics,
   computeRocCurve,
   computeAUC,
+  findClosestRocPoint,
 } from './engine';
 
 describe('computeConfusionMatrix', () => {
@@ -103,5 +104,16 @@ describe('computeRocCurve score-scale regressions', () => {
 
   it('rejects a dataset without both classes', () => {
     expect(() => computeRocCurve([1, 1], [0.9, 0.8])).toThrow(/positive and one negative/i);
+  });
+});
+
+
+describe('findClosestRocPoint', () => {
+  it('ignores the infinite-threshold origin when selecting a finite operating point', () => {
+    const roc = computeRocCurve([1, 0, 1, 0], [0.9, 0.8, 0.3, 0.1]);
+    const point = findClosestRocPoint(roc, 0.5);
+
+    expect(Number.isFinite(point.threshold)).toBe(true);
+    expect(point.threshold).toBe(0.3);
   });
 });

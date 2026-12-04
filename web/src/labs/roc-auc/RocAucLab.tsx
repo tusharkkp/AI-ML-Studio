@@ -2,7 +2,11 @@ import { useState, useMemo } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Slider } from '@/components/ui/Slider';
 import { Badge } from '@/components/ui/Badge';
-import { computeRocCurve, computeAUC } from '@/engines/classification/metrics';
+import {
+  computeRocCurve,
+  computeAUC,
+  findClosestRocPoint,
+} from '@/engines/classification/metrics';
 import { SeededRNG } from '@/utils/rng';
 
 // ------- Gaussian PDF helper -----------------------------------------------
@@ -65,20 +69,11 @@ export function RocAucLab() {
   const roc = useMemo(() => computeRocCurve(yt, scores, 200), [yt, scores]);
   const auc = useMemo(() => computeAUC(roc), [roc]);
 
-  // Operating point at current threshold
-  const operatingPoint = useMemo(() => {
-    // find closest threshold in roc
-    let best = roc[0]!;
-    let bestDiff = Infinity;
-    for (const pt of roc) {
-      const diff = Math.abs(pt.threshold - threshold);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        best = pt;
-      }
-    }
-    return best;
-  }, [roc, threshold]);
+  // Operating point at current threshold, excluding the infinite ROC origin sentinel.
+  const operatingPoint = useMemo(
+    () => findClosestRocPoint(roc, threshold),
+    [roc, threshold]
+  );
 
   // Density curve x-axis: logit space -6 to 6 → sigmoid → probability
   const xVals = useMemo(() => Array.from({ length: 121 }, (_, i) => -6 + i * 0.1), []);
