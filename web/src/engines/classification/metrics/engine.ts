@@ -61,13 +61,13 @@ export function computeClassificationMetrics(cm: ConfusionMatrix): Classificatio
 }
 
 /**
- * Build the exact ROC curve by sweeping the distinct observed score values.
- * This keeps the result independent of an arbitrary threshold grid and
- * supports score scales other than probabilities (for example, margins).
+ * Build an exact ROC curve by sweeping distinct observed score values.
+ * Unlike a fixed [0, 1] threshold grid, this preserves ranking information
+ * for arbitrary finite score scales (including unbounded model margins).
  *
  * @param yt Ground-truth binary labels (0 or 1).
  * @param scores Continuous prediction scores.
- * @param steps Retained for API compatibility; exact score thresholds are used.
+ * @param steps Retained for API compatibility; exact thresholds are used.
  * @returns Operating points ordered from (0,0) to (1,1).
  */
 export function computeRocCurve(yt: number[], scores: number[], _steps = 100): RocPoint[] {
@@ -81,30 +81,35 @@ export function computeRocCurve(yt: number[], scores: number[], _steps = 100): R
     throw new Error('Prediction scores must be finite numbers.');
   }
 
-  const distinctScores = Array.from(new Set(scores)).sort((a, b) => b - a);
-  const thresholds = distinctScores.length > 0
-    ? [distinctScores[0]! + Math.max(1, Math.abs(distinctScores[0]!)) * Number.EPSILON, ...distinctScores]
-    : [Infinity];
-  const points: RocPoint[] = [];
-
-  for (const threshold of thresholds) {
-    const cm = computeConfusionMatrix(yt, scores, threshold);
-    const metrics = computeClassificationMetrics(cm);
-    points.push({
-      threshold,
-      tpr: Number.isNaN(metrics.recall) ? 0 : metrics.recall,
-      fpr: Number.isNaN(metrics.specificity) ? 0 : 1 - metrics.specificity,
-    });
+  const positiveCount = yt.filter((label) => label === 1).length;
+  const negativeCount = yt.length - positiveCount;
+  if (positiveCount === 0 || negativeCount === 0) {
+    throw new Error('ROC curve requires at least one positive and one negative label.');
   }
 
-  // Ensure the all-positive endpoint is represented, including tied scores.
-  if (distinctScores.length > 0) {
-    const cm = computeConfusionMatrix(yt, scores, distinctScores[distinctScores.length - 1]! - Number.EPSILON * Math.max(1, Math.abs(distinctScores[distinctScores.length - 1]!)));
-    const metrics = computeClassificationMetrics(cm);
+  const ranked = scores
+    .map((score, index) => ({ score, label: yt[index]! }))
+    .sort((a, b) => b.score - a.score);
+
+  const points: RocPoint[] = [{ threshold: Infinity, tpr: 0, fpr: 0 }];
+  let truePositives = 0;
+  let falsePositives = 0;
+  let index = 0;
+
+  while (index < ranked.length) {
+    const threshold = ranked[index]!.score;
+
+    // Process tied scores together so ties cannot create artificial ranking.
+    while (index < ranked.length && ranked[index]!.score === threshold) {
+      if (ranked[index]!.label === 1) truePositives++;
+      else falsePositives++;
+      index++;
+    }
+
     points.push({
-      threshold: -Infinity,
-      tpr: Number.isNaN(metrics.recall) ? 0 : metrics.recall,
-      fpr: Number.isNaN(metrics.specificity) ? 0 : 1 - metrics.specificity,
+      threshold,
+      tpr: truePositives / positiveCount,
+      fpr: falsePositives / negativeCount,
     });
   }
 

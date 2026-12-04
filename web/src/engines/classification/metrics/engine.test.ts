@@ -100,3 +100,35 @@ describe('computeRocCurve score-scale regressions', () => {
     expect(() => computeRocCurve([1], [Number.NaN])).toThrow(/finite/i);
   });
 });
+
+
+describe('computeRocCurve score-scale regressions', () => {
+  it('uses observed thresholds for scores outside the probability range', () => {
+    const labels = [1, 0, 1, 0];
+    const scores = [100, 90, 20, 10];
+    expect(computeAUC(computeRocCurve(labels, scores))).toBeCloseTo(0.75, 8);
+  });
+
+  it('preserves ranking when score values fall between fixed grid thresholds', () => {
+    const labels = [1, 0, 1, 0];
+    const scores = [0.501, 0.500, 0.499, 0.498];
+    expect(computeAUC(computeRocCurve(labels, scores, 2))).toBeCloseTo(0.75, 8);
+  });
+
+  it('groups tied scores into a single operating point', () => {
+    const curve = computeRocCurve([1, 0, 1, 0], [0.8, 0.8, 0.2, 0.2]);
+    expect(curve).toHaveLength(3);
+    expect(curve[1]).toEqual({ threshold: 0.8, tpr: 0.5, fpr: 0.5 });
+    expect(computeAUC(curve)).toBeCloseTo(0.5, 8);
+  });
+
+  it('rejects mismatched arrays, non-binary labels, and non-finite scores', () => {
+    expect(() => computeRocCurve([1, 0], [0.9])).toThrow(/same length/i);
+    expect(() => computeRocCurve([2, 0], [0.9, 0.1])).toThrow(/binary/i);
+    expect(() => computeRocCurve([1, 0], [Number.NaN, 0.1])).toThrow(/finite/i);
+  });
+
+  it('rejects a dataset without both classes', () => {
+    expect(() => computeRocCurve([1, 1], [0.9, 0.8])).toThrow(/positive and one negative/i);
+  });
+});
