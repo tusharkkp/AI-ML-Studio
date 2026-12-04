@@ -128,7 +128,6 @@ describe('A* & Greedy Best-First Engine (search/astar)', () => {
   });
 });
 
-
 describe('A* optimality guarantees', () => {
   it('does not claim optimality for Manhattan distance with diagonal movement', () => {
     const obstacles = [
