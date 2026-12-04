@@ -75,7 +75,6 @@ describe('computeRocCurve + computeAUC', () => {
   });
 });
 
-
 describe('computeRocCurve score-scale regressions', () => {
   it('uses observed thresholds for scores outside the probability range', () => {
     const labels = [1, 0, 1, 0];
@@ -106,7 +105,6 @@ describe('computeRocCurve score-scale regressions', () => {
     expect(() => computeRocCurve([1, 1], [0.9, 0.8])).toThrow(/positive and one negative/i);
   });
 });
-
 
 describe('findClosestRocPoint', () => {
   it('ignores the infinite-threshold origin when selecting a finite operating point', () => {

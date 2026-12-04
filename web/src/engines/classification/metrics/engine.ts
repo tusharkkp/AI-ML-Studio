@@ -137,7 +137,6 @@ export function computeAUC(roc: RocPoint[]): number {
   return Math.max(0, Math.min(1, auc));
 }
 
-
 /**
  * Select the finite-threshold ROC operating point nearest to a requested
  * decision threshold. The ROC origin uses an infinite threshold sentinel
