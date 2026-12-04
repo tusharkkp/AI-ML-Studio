@@ -124,7 +124,7 @@ describe('A* & Greedy Best-First Engine (search/astar)', () => {
     expect(result.found).toBe(true);
     // Direct diagonal path: (0,0) -> (1,1) -> (2,2) -> (3,3) = 4 nodes, 3 diagonal hops
     expect(result.path.length).toBe(4);
-    expect(result.pathCost).toBeCloseTo(3 * 1.414, 1);
+    expect(result.pathCost).toBeCloseTo(3 * Math.SQRT2, 8);
   });
 });
 
