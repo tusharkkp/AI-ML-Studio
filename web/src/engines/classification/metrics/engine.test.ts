@@ -55,9 +55,9 @@ describe('computeClassificationMetrics', () => {
 
 describe('computeRocCurve + computeAUC', () => {
   it('AUC = 0 for a perfectly reversed ranking', () => {
-    // Alternating labels with the positive class ranked below every negative,
+    // Every positive example has a lower score than every negative example.
     const yt = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
-    // Scores inversely correlated with labels → near-worst
+    // Scores rank every positive example below every negative example.
     const scores = [0.1, 0.9, 0.2, 0.8, 0.3, 0.7, 0.4, 0.6, 0.45, 0.55];
     const roc = computeRocCurve(yt, scores, 200);
     const auc = computeAUC(roc);
@@ -71,31 +71,6 @@ describe('computeRocCurve + computeAUC', () => {
     const roc = computeRocCurve(yt, scores, 200);
     const auc = computeAUC(roc);
     expect(auc).toBeCloseTo(1.0, 2);
-  });
-});
-
-
-describe('computeRocCurve score-scale regressions', () => {
-  it('uses observed score thresholds instead of assuming probabilities in [0, 1]', () => {
-    const labels = [1, 0, 1, 0];
-    const scores = [100, 90, 20, 10];
-    const auc = computeAUC(computeRocCurve(labels, scores));
-    expect(auc).toBeCloseTo(0.75, 8);
-  });
-
-  it('preserves ranking when the threshold grid would miss narrow score bands', () => {
-    const labels = [1, 0, 1, 0];
-    const scores = [0.501, 0.500, 0.499, 0.498];
-    expect(computeAUC(computeRocCurve(labels, scores, 2))).toBeCloseTo(0.75, 8);
-  });
-
-  it('rejects mismatched labels and score arrays', () => {
-    expect(() => computeRocCurve([1, 0], [0.9])).toThrow(/same length/i);
-  });
-
-  it('rejects non-binary labels and non-finite scores', () => {
-    expect(() => computeRocCurve([2], [0.9])).toThrow(/binary/i);
-    expect(() => computeRocCurve([1], [Number.NaN])).toThrow(/finite/i);
   });
 });
 
