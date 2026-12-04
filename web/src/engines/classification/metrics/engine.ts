@@ -61,25 +61,50 @@ export function computeClassificationMetrics(cm: ConfusionMatrix): Classificatio
 }
 
 /**
- * Sweep a threshold from 1 down to 0 to build the full ROC curve.
- * Each step yields a (TPR, FPR) operating point.
+ * Build the exact ROC curve by sweeping the distinct observed score values.
+ * This keeps the result independent of an arbitrary threshold grid and
+ * supports score scales other than probabilities (for example, margins).
  *
- * @param yt  Ground-truth binary labels.
- * @param scores  Continuous prediction scores in [0, 1].
- * @param steps  Number of threshold steps (default 100).
- * @returns  Array of {@link RocPoint} ordered from (0,0) to (1,1).
+ * @param yt Ground-truth binary labels (0 or 1).
+ * @param scores Continuous prediction scores.
+ * @param steps Retained for API compatibility; exact score thresholds are used.
+ * @returns Operating points ordered from (0,0) to (1,1).
  */
-export function computeRocCurve(yt: number[], scores: number[], steps = 100): RocPoint[] {
+export function computeRocCurve(yt: number[], scores: number[], _steps = 100): RocPoint[] {
+  if (yt.length !== scores.length) {
+    throw new Error('Labels and scores must have the same length.');
+  }
+  if (yt.some((label) => label !== 0 && label !== 1)) {
+    throw new Error('Ground-truth labels must be binary (0 or 1).');
+  }
+  if (scores.some((score) => !Number.isFinite(score))) {
+    throw new Error('Prediction scores must be finite numbers.');
+  }
+
+  const distinctScores = Array.from(new Set(scores)).sort((a, b) => b - a);
+  const thresholds = distinctScores.length > 0
+    ? [distinctScores[0]! + Math.max(1, Math.abs(distinctScores[0]!)) * Number.EPSILON, ...distinctScores]
+    : [Infinity];
   const points: RocPoint[] = [];
 
-  for (let i = steps; i >= 0; i--) {
-    const threshold = i / steps;
+  for (const threshold of thresholds) {
     const cm = computeConfusionMatrix(yt, scores, threshold);
     const metrics = computeClassificationMetrics(cm);
     points.push({
       threshold,
-      tpr: isNaN(metrics.recall) ? 0 : metrics.recall,
-      fpr: isNaN(metrics.specificity) ? 0 : 1 - metrics.specificity,
+      tpr: Number.isNaN(metrics.recall) ? 0 : metrics.recall,
+      fpr: Number.isNaN(metrics.specificity) ? 0 : 1 - metrics.specificity,
+    });
+  }
+
+  // Ensure the all-positive endpoint is represented, including tied scores.
+  if (distinctScores.length > 0) {
+    const cm = computeConfusionMatrix(yt, scores, distinctScores[distinctScores.length - 1]! - Number.EPSILON * Math.max(1, Math.abs(distinctScores[distinctScores.length - 1]!)));
+    const metrics = computeClassificationMetrics(cm);
+    points.push({
+      threshold: -Infinity,
+      tpr: Number.isNaN(metrics.recall) ? 0 : metrics.recall,
+      fpr: Number.isNaN(metrics.specificity) ? 0 : 1 - metrics.specificity,
     });
   }
 

@@ -75,3 +75,28 @@ describe('computeRocCurve + computeAUC', () => {
     expect(auc).toBeCloseTo(1.0, 2);
   });
 });
+
+
+describe('computeRocCurve score-scale regressions', () => {
+  it('uses observed score thresholds instead of assuming probabilities in [0, 1]', () => {
+    const labels = [1, 0, 1, 0];
+    const scores = [100, 90, 20, 10];
+    const auc = computeAUC(computeRocCurve(labels, scores));
+    expect(auc).toBeCloseTo(0.75, 8);
+  });
+
+  it('preserves ranking when the threshold grid would miss narrow score bands', () => {
+    const labels = [1, 0, 1, 0];
+    const scores = [0.501, 0.500, 0.499, 0.498];
+    expect(computeAUC(computeRocCurve(labels, scores, 2))).toBeCloseTo(0.75, 8);
+  });
+
+  it('rejects mismatched labels and score arrays', () => {
+    expect(() => computeRocCurve([1, 0], [0.9])).toThrow(/same length/i);
+  });
+
+  it('rejects non-binary labels and non-finite scores', () => {
+    expect(() => computeRocCurve([2], [0.9])).toThrow(/binary/i);
+    expect(() => computeRocCurve([1], [Number.NaN])).toThrow(/finite/i);
+  });
+});
