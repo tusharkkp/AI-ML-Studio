@@ -79,10 +79,10 @@ export function runAStarSearch(config: AStarConfig): AStarResult {
         { dx: 1, dy: 0, cost: 1 },
         { dx: 0, dy: 1, cost: 1 },
         { dx: -1, dy: 0, cost: 1 },
-        { dx: 1, dy: -1, cost: 1.414 },
-        { dx: 1, dy: 1, cost: 1.414 },
-        { dx: -1, dy: 1, cost: 1.414 },
-        { dx: -1, dy: -1, cost: 1.414 },
+        { dx: 1, dy: -1, cost: Math.SQRT2 },
+        { dx: 1, dy: 1, cost: Math.SQRT2 },
+        { dx: -1, dy: 1, cost: Math.SQRT2 },
+        { dx: -1, dy: -1, cost: Math.SQRT2 },
       ]
     : [
         { dx: 0, dy: -1, cost: 1 },
@@ -182,7 +182,10 @@ export function runAStarSearch(config: AStarConfig): AStarResult {
     steps,
     nodesExplored: closedSet.size + (found ? 1 : 0),
     pathCost,
-    isOptimal: heuristic !== 'overestimating' && algorithm === 'astar',
+    isOptimal:
+      algorithm === 'astar' &&
+      heuristic !== 'overestimating' &&
+      !(allowDiagonals && heuristic === 'manhattan'),
     heuristicUsed: heuristic,
   };
 }

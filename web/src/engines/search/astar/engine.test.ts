@@ -124,6 +124,62 @@ describe('A* & Greedy Best-First Engine (search/astar)', () => {
     expect(result.found).toBe(true);
     // Direct diagonal path: (0,0) -> (1,1) -> (2,2) -> (3,3) = 4 nodes, 3 diagonal hops
     expect(result.path.length).toBe(4);
-    expect(result.pathCost).toBeCloseTo(3 * 1.414, 1);
+    expect(result.pathCost).toBeCloseTo(3 * Math.SQRT2, 8);
+  });
+});
+
+describe('A* optimality guarantees', () => {
+  it('does not claim optimality for Manhattan distance with diagonal movement', () => {
+    const obstacles = [
+      { x: 0, y: 1 },
+      { x: 0, y: 2 },
+      { x: 0, y: 7 },
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+      { x: 2, y: 2 },
+      { x: 2, y: 5 },
+      { x: 2, y: 6 },
+      { x: 3, y: 0 },
+      { x: 3, y: 3 },
+      { x: 3, y: 4 },
+      { x: 4, y: 1 },
+      { x: 4, y: 4 },
+      { x: 5, y: 0 },
+      { x: 5, y: 6 },
+      { x: 5, y: 7 },
+      { x: 6, y: 0 },
+      { x: 6, y: 1 },
+      { x: 6, y: 7 },
+      { x: 7, y: 4 },
+    ];
+
+    const result = runAStarSearch({
+      width: 8,
+      height: 8,
+      start: { x: 0, y: 0 },
+      goal: { x: 7, y: 7 },
+      obstacles,
+      algorithm: 'astar',
+      heuristic: 'manhattan',
+      allowDiagonals: true,
+    });
+
+    expect(result.found).toBe(true);
+    expect(result.isOptimal).toBe(false);
+  });
+
+  it('retains the optimality guarantee for Euclidean distance with diagonal movement', () => {
+    const result = runAStarSearch({
+      width: 4,
+      height: 4,
+      start: { x: 0, y: 0 },
+      goal: { x: 3, y: 3 },
+      obstacles: [],
+      algorithm: 'astar',
+      heuristic: 'euclidean',
+      allowDiagonals: true,
+    });
+
+    expect(result.isOptimal).toBe(true);
   });
 });
