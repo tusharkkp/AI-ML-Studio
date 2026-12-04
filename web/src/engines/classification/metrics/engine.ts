@@ -61,25 +61,55 @@ export function computeClassificationMetrics(cm: ConfusionMatrix): Classificatio
 }
 
 /**
- * Sweep a threshold from 1 down to 0 to build the full ROC curve.
- * Each step yields a (TPR, FPR) operating point.
+ * Build an exact ROC curve by sweeping distinct observed score values.
+ * Unlike a fixed [0, 1] threshold grid, this preserves ranking information
+ * for arbitrary finite score scales (including unbounded model margins).
  *
- * @param yt  Ground-truth binary labels.
- * @param scores  Continuous prediction scores in [0, 1].
- * @param steps  Number of threshold steps (default 100).
- * @returns  Array of {@link RocPoint} ordered from (0,0) to (1,1).
+ * @param yt Ground-truth binary labels (0 or 1).
+ * @param scores Continuous prediction scores.
+ * @param steps Retained for API compatibility; exact thresholds are used.
+ * @returns Operating points ordered from (0,0) to (1,1).
  */
-export function computeRocCurve(yt: number[], scores: number[], steps = 100): RocPoint[] {
-  const points: RocPoint[] = [];
+export function computeRocCurve(yt: number[], scores: number[], _steps = 100): RocPoint[] {
+  if (yt.length !== scores.length) {
+    throw new Error('Labels and scores must have the same length.');
+  }
+  if (yt.some((label) => label !== 0 && label !== 1)) {
+    throw new Error('Ground-truth labels must be binary (0 or 1).');
+  }
+  if (scores.some((score) => !Number.isFinite(score))) {
+    throw new Error('Prediction scores must be finite numbers.');
+  }
 
-  for (let i = steps; i >= 0; i--) {
-    const threshold = i / steps;
-    const cm = computeConfusionMatrix(yt, scores, threshold);
-    const metrics = computeClassificationMetrics(cm);
+  const positiveCount = yt.filter((label) => label === 1).length;
+  const negativeCount = yt.length - positiveCount;
+  if (positiveCount === 0 || negativeCount === 0) {
+    throw new Error('ROC curve requires at least one positive and one negative label.');
+  }
+
+  const ranked = scores
+    .map((score, index) => ({ score, label: yt[index]! }))
+    .sort((a, b) => b.score - a.score);
+
+  const points: RocPoint[] = [{ threshold: Infinity, tpr: 0, fpr: 0 }];
+  let truePositives = 0;
+  let falsePositives = 0;
+  let index = 0;
+
+  while (index < ranked.length) {
+    const threshold = ranked[index]!.score;
+
+    // Process tied scores together so ties cannot create artificial ranking.
+    while (index < ranked.length && ranked[index]!.score === threshold) {
+      if (ranked[index]!.label === 1) truePositives++;
+      else falsePositives++;
+      index++;
+    }
+
     points.push({
       threshold,
-      tpr: isNaN(metrics.recall) ? 0 : metrics.recall,
-      fpr: isNaN(metrics.specificity) ? 0 : 1 - metrics.specificity,
+      tpr: truePositives / positiveCount,
+      fpr: falsePositives / negativeCount,
     });
   }
 
@@ -105,4 +135,24 @@ export function computeAUC(roc: RocPoint[]): number {
   }
 
   return Math.max(0, Math.min(1, auc));
+}
+
+/**
+ * Select the finite-threshold ROC operating point nearest to a requested
+ * decision threshold. The ROC origin uses an infinite threshold sentinel
+ * and is not a usable operating point for a finite decision threshold.
+ */
+export function findClosestRocPoint(roc: RocPoint[], targetThreshold: number): RocPoint {
+  const candidates = roc.filter((point) => Number.isFinite(point.threshold));
+  if (candidates.length === 0) {
+    const first = roc[0];
+    if (!first) throw new Error('ROC curve must contain at least one point.');
+    return first;
+  }
+
+  return candidates.reduce((best, point) =>
+    Math.abs(point.threshold - targetThreshold) < Math.abs(best.threshold - targetThreshold)
+      ? point
+      : best
+  );
 }
