@@ -54,16 +54,14 @@ describe('computeClassificationMetrics', () => {
 });
 
 describe('computeRocCurve + computeAUC', () => {
-  it('AUC ≈ 0.5 for random scores (diagonal baseline)', () => {
-    // Alternating labels with random scores — near-random classifier
+  it('AUC = 0 for a perfectly reversed ranking', () => {
+    // Alternating labels with the positive class ranked below every negative,
     const yt = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
     // Scores inversely correlated with labels → near-worst
     const scores = [0.1, 0.9, 0.2, 0.8, 0.3, 0.7, 0.4, 0.6, 0.45, 0.55];
     const roc = computeRocCurve(yt, scores, 200);
     const auc = computeAUC(roc);
-    // Anti-correlated classifier: AUC < 0.5 (reflect for worst), but still in [0,1]
-    expect(auc).toBeGreaterThanOrEqual(0);
-    expect(auc).toBeLessThanOrEqual(1);
+    expect(auc).toBeCloseTo(0, 8);
   });
 
   it('AUC = 1.0 for a perfect classifier', () => {
