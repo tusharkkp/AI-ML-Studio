@@ -30,21 +30,37 @@ describe('useProgressStore', () => {
 
   it('rejects null, arrays, unsupported versions, and malformed progress records', () => {
     const initial = useProgressStore.getState().concepts;
+    const invalidImports = [
+      JSON.stringify({ version: 1, concepts: null }),
+      JSON.stringify({ version: 1, concepts: [] }),
+      JSON.stringify({ version: 2, concepts: {} }),
+      JSON.stringify({
+        version: 1,
+        concepts: {
+          'u2-bfs': {
+            conceptId: 'u2-bfs',
+            read: 'yes',
+          },
+        },
+      }),
+      JSON.stringify({
+        version: 1,
+        concepts: {
+          'u2-bfs': {
+            conceptId: 'u2-bfs',
+            read: true,
+            labCompleted: false,
+            quizScore: 120,
+            quizPassed: true,
+            lastVisited: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      }),
+    ];
 
-    expect(useProgressStore.getState().importProgressJSON('{"version":1,"concepts":null}')).toBe(false);
-    expect(useProgressStore.getState().importProgressJSON('{"version":1,"concepts":[]}')).toBe(false);
-    expect(useProgressStore.getState().importProgressJSON('{"version":2,"concepts":{}}')).toBe(false);
-    expect(
-      useProgressStore.getState().importProgressJSON(
-        '{"version":1,"concepts":{"u2-bfs":{"conceptId":"u2-bfs","read":"yes"}}}'
-      )
-    ).toBe(false);
-    expect(
-      useProgressStore.getState().importProgressJSON(
-        '{"version":1,"concepts":{"u2-bfs":{"conceptId":"u2-bfs","read":true,"labCompleted":false,"quizScore":120,"quizPassed":true,"lastVisited":"2026-01-01T00:00:00.000Z"}}}'
-      )
-    ).toBe(false);
-
+    invalidImports.forEach((payload) => {
+      expect(useProgressStore.getState().importProgressJSON(payload)).toBe(false);
+    });
     expect(useProgressStore.getState().concepts).toBe(initial);
   });
 
