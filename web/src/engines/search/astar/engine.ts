@@ -182,7 +182,10 @@ export function runAStarSearch(config: AStarConfig): AStarResult {
     steps,
     nodesExplored: closedSet.size + (found ? 1 : 0),
     pathCost,
-    isOptimal: heuristic !== 'overestimating' && algorithm === 'astar',
+    isOptimal:
+      algorithm === 'astar' &&
+      heuristic !== 'overestimating' &&
+      !(allowDiagonals && heuristic === 'manhattan'),
     heuristicUsed: heuristic,
   };
 }
