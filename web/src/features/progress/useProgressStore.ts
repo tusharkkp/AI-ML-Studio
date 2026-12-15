@@ -24,6 +24,31 @@ export interface ProgressState {
   resetProgress: () => void;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isConceptProgress(value: unknown, conceptId: string): value is ConceptProgress {
+  if (!isRecord(value)) return false;
+
+  const quizScore = value.quizScore;
+  const hasValidQuizScore =
+    quizScore === null ||
+    (typeof quizScore === 'number' &&
+      Number.isFinite(quizScore) &&
+      quizScore >= 0 &&
+      quizScore <= 100);
+
+  return (
+    value.conceptId === conceptId &&
+    typeof value.read === 'boolean' &&
+    typeof value.labCompleted === 'boolean' &&
+    hasValidQuizScore &&
+    typeof value.quizPassed === 'boolean' &&
+    typeof value.lastVisited === 'string'
+  );
+}
+
 const STORAGE_KEY = 'aiml_studio_progress_v1';
 
 export const useProgressStore = create<ProgressState>()(
@@ -138,12 +163,20 @@ export const useProgressStore = create<ProgressState>()(
 
       importProgressJSON: (jsonStr: string) => {
         try {
-          const parsed = JSON.parse(jsonStr) as { concepts?: Record<string, ConceptProgress> };
-          if (parsed && typeof parsed.concepts === 'object') {
-            set({ concepts: parsed.concepts });
-            return true;
+          const parsed: unknown = JSON.parse(jsonStr);
+          if (
+            !isRecord(parsed) ||
+            parsed.version !== 1 ||
+            !isRecord(parsed.concepts) ||
+            !Object.entries(parsed.concepts).every(([conceptId, progress]) =>
+              isConceptProgress(progress, conceptId)
+            )
+          ) {
+            return false;
           }
-          return false;
+
+          set({ concepts: parsed.concepts as Record<string, ConceptProgress> });
+          return true;
         } catch {
           return false;
         }
