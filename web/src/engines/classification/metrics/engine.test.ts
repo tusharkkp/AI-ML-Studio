@@ -4,6 +4,7 @@ import {
   computeClassificationMetrics,
   computeRocCurve,
   computeAUC,
+  findClosestRocPoint,
 } from './engine';
 
 describe('computeConfusionMatrix', () => {
@@ -54,16 +55,14 @@ describe('computeClassificationMetrics', () => {
 });
 
 describe('computeRocCurve + computeAUC', () => {
-  it('AUC ≈ 0.5 for random scores (diagonal baseline)', () => {
-    // Alternating labels with random scores — near-random classifier
+  it('AUC = 0 for a perfectly reversed ranking', () => {
+    // Every positive example has a lower score than every negative example.
     const yt = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
-    // Scores inversely correlated with labels → near-worst
+    // Scores rank every positive example below every negative example.
     const scores = [0.1, 0.9, 0.2, 0.8, 0.3, 0.7, 0.4, 0.6, 0.45, 0.55];
     const roc = computeRocCurve(yt, scores, 200);
     const auc = computeAUC(roc);
-    // Anti-correlated classifier: AUC < 0.5 (reflect for worst), but still in [0,1]
-    expect(auc).toBeGreaterThanOrEqual(0);
-    expect(auc).toBeLessThanOrEqual(1);
+    expect(auc).toBeCloseTo(0, 8);
   });
 
   it('AUC = 1.0 for a perfect classifier', () => {
@@ -73,5 +72,46 @@ describe('computeRocCurve + computeAUC', () => {
     const roc = computeRocCurve(yt, scores, 200);
     const auc = computeAUC(roc);
     expect(auc).toBeCloseTo(1.0, 2);
+  });
+});
+
+describe('computeRocCurve score-scale regressions', () => {
+  it('uses observed thresholds for scores outside the probability range', () => {
+    const labels = [1, 0, 1, 0];
+    const scores = [100, 90, 20, 10];
+    expect(computeAUC(computeRocCurve(labels, scores))).toBeCloseTo(0.75, 8);
+  });
+
+  it('preserves ranking when score values fall between fixed grid thresholds', () => {
+    const labels = [1, 0, 1, 0];
+    const scores = [0.501, 0.500, 0.499, 0.498];
+    expect(computeAUC(computeRocCurve(labels, scores, 2))).toBeCloseTo(0.75, 8);
+  });
+
+  it('groups tied scores into a single operating point', () => {
+    const curve = computeRocCurve([1, 0, 1, 0], [0.8, 0.8, 0.2, 0.2]);
+    expect(curve).toHaveLength(3);
+    expect(curve[1]).toEqual({ threshold: 0.8, tpr: 0.5, fpr: 0.5 });
+    expect(computeAUC(curve)).toBeCloseTo(0.5, 8);
+  });
+
+  it('rejects mismatched arrays, non-binary labels, and non-finite scores', () => {
+    expect(() => computeRocCurve([1, 0], [0.9])).toThrow(/same length/i);
+    expect(() => computeRocCurve([2, 0], [0.9, 0.1])).toThrow(/binary/i);
+    expect(() => computeRocCurve([1, 0], [Number.NaN, 0.1])).toThrow(/finite/i);
+  });
+
+  it('rejects a dataset without both classes', () => {
+    expect(() => computeRocCurve([1, 1], [0.9, 0.8])).toThrow(/positive and one negative/i);
+  });
+});
+
+describe('findClosestRocPoint', () => {
+  it('ignores the infinite-threshold origin when selecting a finite operating point', () => {
+    const roc = computeRocCurve([1, 0, 1, 0], [0.9, 0.8, 0.3, 0.1]);
+    const point = findClosestRocPoint(roc, 0.5);
+
+    expect(Number.isFinite(point.threshold)).toBe(true);
+    expect(point.threshold).toBe(0.3);
   });
 });
